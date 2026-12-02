@@ -22,7 +22,7 @@ const sign = (w) => BY_WORD.get(w);
 const S = (row) => ({ word: row[0], video: row[1], foto: row[2], hend: row[3], bilde: row[4], groups: row[5] });
 
 // ---------- Lagring ----------
-const defaults = () => ({ v: 1, cards: {}, log: {}, settings: { newPerDay: 10, mode: 'begge', speed: 1 }, seq: 0 });
+const defaults = () => ({ v: 1, cards: {}, log: {}, settings: { newPerDay: 10, mode: 'begge', speed: 1 }, seq: 0, lists: [] });
 let store = load();
 function load() {
   try {
@@ -60,17 +60,21 @@ function dirsForMode() {
 }
 function isAdded(word) { return !!(store.cards['p|' + word] || store.cards['g|' + word]); }
 
-function addWords(words) {
+// first=true: legg tegnene først i køen av nye (brukes for egne lister)
+function addWords(words, { first = false } = {}) {
   let added = 0;
+  let minOrder = Math.min(0, ...Object.values(store.cards).map((c) => c.order));
+  const prio = first ? (c, i) => { c.order = minOrder - words.length + i; } : null;
   for (const w of words) {
     const s = sign(w);
     if (!s) continue;
     for (const d of dirsForMode()) {
       const id = d + '|' + w;
-      if (store.cards[id]) continue;
+      if (store.cards[id]) { if (prio && store.cards[id].s === 'new') prio(store.cards[id], words.indexOf(w)); continue; }
       // gjenkjenning krever noe å se på
       if (d === 'g' && !(s[1] || s[2] || s[3])) continue;
       store.cards[id] = { s: 'new', due: 0, ivl: 0, ease: 2.5, step: 0, reps: 0, lapses: 0, order: ++store.seq };
+      if (prio) prio(store.cards[id], words.indexOf(w));
       added++;
     }
   }
@@ -284,12 +288,16 @@ const routes = {
   laer: renderLearn,
   ordbok: renderDictionary,
   statistikk: renderStats,
+  liste: renderImport,
+  gjennomgang: renderDrill,
 };
 
 function route() {
-  const [name = 'ov', ...rest] = location.hash.replace(/^#\/?/, '').split('/');
+  const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
+  const [name = 'ov', ...rest] = path.split('/');
+  route.query = new URLSearchParams(query);
   const fn = routes[name] || renderHome;
-  const tab = name === 'okt' ? 'ov' : name;
+  const tab = { okt: 'ov', liste: 'laer', gjennomgang: 'laer' }[name] || name;
   document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
   if (a11yDialog && a11yDialog.open) a11yDialog.close();
   view().innerHTML = '';
@@ -472,6 +480,9 @@ function renderLearn() {
   };
   v.innerHTML = `
     <p class="muted small">Velg hva du vil lære. Tegnene legges i køen og introduseres med ${store.settings.newPerDay} nye om dagen (kan endres under Fremgang).</p>
+    <h3>Mine lister</h3>
+    ${store.lists.length ? `<ul class="list card" style="padding:0 12px">${store.lists.map((l) => row('L' + l.id, l.name, l.words, 'Egen liste')).join('')}</ul>` : '<p class="small muted">Lag en liste med tegn du vil øve på, for eksempel «Månedens tegn» fra barnehagen.</p>'}
+    <button class="btn block" id="newList" style="margin-top:8px">+ Ny liste</button>
     <h3>Anbefalt start</h3>
     <ul class="list card" style="padding:0 12px">${row('__basis', 'Basisordforråd for ASK', basisWords, 'Kjerneord for hverdagen')}</ul>
     <h3>Kategorier fra Tegnbanken</h3>
@@ -479,9 +490,11 @@ function renderLearn() {
     <p class="small muted">Du kan også legge til enkelttegn fra <a href="#/ordbok">Ordboka</a>.</p>`;
   v.querySelectorAll('.row').forEach((b) => b.addEventListener('click', () => {
     const k = b.dataset.key;
-    if (k === '__basis') openDeck('Basisordforråd for ASK', basisWords, 'Vanlige kjerneord som brukes mye i tegn til tale: ja, nei, mer, ferdig, spise, drikke, mamma, pappa, følelser, farger, tall, ukedager m.m.');
+    if (k[0] === 'L') openList(k.slice(1));
+    else if (k === '__basis') openDeck('Basisordforråd for ASK', basisWords, 'Vanlige kjerneord som brukes mye i tegn til tale: ja, nei, mer, ferdig, spise, drikke, mamma, pappa, følelser, farger, tall, ukedager m.m.');
     else { const g = groups.find((x) => String(x.i) === k); openDeck(g.name, g.words); }
   }));
+  $('#newList').addEventListener('click', () => editList());
 }
 
 let a11yDialog = null;
@@ -524,6 +537,187 @@ function openDeck(name, words, desc = '') {
   }));
   d.querySelectorAll('[data-w]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); openSign(a.dataset.w, () => openDeck(name, words, desc)); }));
 }
+
+// ---------- Egne lister ----------
+const listById = (id) => store.lists.find((l) => l.id === id);
+const listLink = (l) => `${location.origin}${location.pathname}#/liste?n=${encodeURIComponent(l.name)}&t=${l.words.map(encodeURIComponent).join('|')}`;
+
+function openList(id) {
+  const l = listById(id);
+  if (!l) return;
+  const words = l.words.filter(sign);
+  const notAdded = words.filter((w) => !isAdded(w));
+  const d = dialog(`
+    <header><h2>${esc(l.name)}</h2><button class="x" data-close aria-label="Lukk">×</button></header>
+    <p>${plural(words.length, 'tegn', 'tegn')}. ${notAdded.length ? `${notAdded.length} er ikke lagt til i repetisjonen ennå.` : 'Alle er lagt til i repetisjonen.'}</p>
+    <div class="stack">
+      <a class="btn primary block" href="#/gjennomgang/${l.id}">Øv på lista nå</a>
+      ${notAdded.length ? `<button class="btn block" id="addL">Legg til i daglig repetisjon (først i køen)</button>` : ''}
+    </div>
+    <p class="small muted">«Øv på lista nå» er fri øving som ikke påvirker repetisjonsplanen. Legg tegnene til i daglig repetisjon for å huske dem på lang sikt.</p>
+    <h3>Tegn</h3>
+    <ul class="list" id="lw">${words.map((w) => `<li><button class="row" data-w="${esc(w)}"><span class="grow title">${esc(w)}</span>${isAdded(w) ? '<span class="badge on">I læring</span>' : ''}</button></li>`).join('')}</ul>
+    <div class="stack" style="margin-top:12px">
+      <button class="btn block" id="share">Del lista (kopier lenke)</button>
+      <button class="btn block" id="editL">Rediger lista</button>
+      <button class="btn block" id="delL" style="color:var(--again)">Slett lista</button>
+    </div>`);
+  $('a[href^="#/gjennomgang"]', d).addEventListener('click', () => { drill.id = null; });
+  $('#addL', d)?.addEventListener('click', () => {
+    const n = addWords(words, { first: true });
+    toast(`La til ${plural(n, 'kort', 'kort')} først i køen`);
+    openList(id); if (location.hash.startsWith('#/laer')) renderLearnSoft();
+  });
+  d.querySelectorAll('[data-w]').forEach((b) => b.addEventListener('click', () => openSign(b.dataset.w, () => openList(id))));
+  $('#share', d).addEventListener('click', async () => {
+    const link = listLink(l);
+    try {
+      if (navigator.share) await navigator.share({ title: l.name, text: `Øv på «${l.name}» i Tegnøving`, url: link });
+      else { await navigator.clipboard.writeText(link); toast('Lenke kopiert'); }
+    } catch { /* avbrutt */ }
+  });
+  $('#editL', d).addEventListener('click', () => editList(l));
+  $('#delL', d).addEventListener('click', () => {
+    if (!confirm(`Slette lista «${l.name}»? Tegnene blir værende i repetisjonen.`)) return;
+    store.lists = store.lists.filter((x) => x.id !== id); save(); d.close(); route();
+  });
+}
+function renderLearnSoft() { const y = window.scrollY; view().innerHTML = ''; renderLearn(); window.scrollTo(0, y); }
+
+// Finn mulige tegn for et ord fra brukeren
+const baseOf = (w) => w.toLowerCase().replace(/\s+\(\d+\)$/, '').replace(/\s+\d+$/, '').trim();
+function candidates(q) {
+  q = q.toLowerCase().trim();
+  if (!q) return [];
+  const exact = [], near = [], prefix = [];
+  for (const r of DB.signs) {
+    const w = r[0].toLowerCase(), b = baseOf(r[0]);
+    const core = b.replace(/\s*\(.*?\)/g, '').split('/')[0].trim();
+    if (w === q || b === q) exact.push(r);
+    else if (core === q) near.push(r);
+    else if (w.startsWith(q)) prefix.push(r);
+  }
+  const byVideo = (a, b) => (!!b[1] - !!a[1]);
+  return [...exact.sort(byVideo), ...near.sort(byVideo), ...prefix.slice(0, 4)].slice(0, 8).map((r) => r[0]);
+}
+
+function editList(existing = null) {
+  const picks = existing ? existing.words.map((w) => ({ q: w, opts: [w], sel: w })) : [];
+  const d = dialog(`
+    <header><h2>${existing ? 'Rediger liste' : 'Ny liste'}</h2><button class="x" data-close aria-label="Lukk">×</button></header>
+    <div class="stack">
+      <label class="small">Navn<input class="search" id="ln" value="${esc(existing?.name || '')}" placeholder="F.eks. Månedens tegn – desember"></label>
+      <label class="small">Ord (skill med komma eller ny linje)<textarea class="search" id="lt" rows="3" style="padding:10px 14px" placeholder="hei, ha det, glad, lei seg"></textarea></label>
+      <button class="btn block" id="find">Finn tegn</button>
+      <div id="picks"></div>
+      <button class="btn primary block" id="saveL">Lagre lista</button>
+    </div>`);
+  const drawPicks = () => {
+    $('#picks', d).innerHTML = picks.map((p, i) => `
+      <div class="card" style="padding:10px 12px;margin-bottom:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center"><b>${esc(p.q)}</b>
+          <button class="chip" data-rm="${i}" aria-label="Fjern ${esc(p.q)}">Fjern</button></div>
+        ${p.opts.length ? `<div class="chips" style="flex-wrap:wrap">${p.opts.map((o) => `<button class="chip" data-i="${i}" data-o="${esc(o)}" aria-pressed="${o === p.sel}">${esc(o)}${sign(o)[1] ? '' : ' (uten video)'}</button>`).join('')}</div>
+          <a href="#" class="small" data-prev="${i}">Se valgt tegn</a>` : '<p class="small muted" style="margin:6px 0 0">Fant ikke noe tegn. Prøv et annet ord eller søk i Ordboka.</p>'}
+      </div>`).join('');
+    d.querySelectorAll('[data-o]').forEach((b) => b.addEventListener('click', () => { picks[+b.dataset.i].sel = b.dataset.o; drawPicks(); }));
+    d.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => { picks.splice(+b.dataset.rm, 1); drawPicks(); }));
+    d.querySelectorAll('[data-prev]').forEach((a) => a.addEventListener('click', (e) => {
+      e.preventDefault();
+      const p = picks[+a.dataset.prev];
+      const box = a.nextElementSibling?.classList?.contains('media') ? a.nextElementSibling : null;
+      if (box) { box.remove(); return; }
+      a.after(mediaBlock(S(sign(p.sel))));
+    }));
+  };
+  $('#find', d).addEventListener('click', () => {
+    for (const q of $('#lt', d).value.split(/[,\n;]+/).map((x) => x.trim()).filter(Boolean)) {
+      const opts = candidates(q);
+      picks.push({ q, opts, sel: opts[0] || null });
+    }
+    $('#lt', d).value = '';
+    drawPicks();
+  });
+  $('#saveL', d).addEventListener('click', () => {
+    const name = $('#ln', d).value.trim() || 'Min liste';
+    const words = [...new Set(picks.map((p) => p.sel).filter(Boolean))];
+    if (!words.length) { toast('Legg til minst ett tegn'); return; }
+    let l = existing ? listById(existing.id) : null;
+    if (l) Object.assign(l, { name, words });
+    else { l = { id: String(Date.now()), name, words }; store.lists.push(l); }
+    save();
+    if (location.hash.startsWith('#/laer')) renderLearnSoft();
+    openList(l.id);
+  });
+  drawPicks();
+}
+
+// Import fra delt lenke: #/liste?n=Navn&t=ord1|ord2
+function renderImport() {
+  const q = route.query;
+  const name = (q.get('n') || 'Delt liste').slice(0, 80);
+  const words = (q.get('t') || '').split('|').filter((w) => sign(w));
+  if (!words.length) { location.replace('#/laer'); return; }
+  let l = store.lists.find((x) => x.name === name);
+  if (l) l.words = words;
+  else { l = { id: String(Date.now()), name, words }; store.lists.push(l); }
+  save();
+  history.replaceState(null, '', '#/laer');
+  route();
+  toast(`Lista «${name}» er lagt til`);
+  openList(l.id);
+}
+
+// Fri øving på en liste (påvirker ikke repetisjonsplanen)
+const drill = { id: null, queue: [], dir: 'p', round: 0, known: 0 };
+function renderDrill([id]) {
+  const l = listById(id);
+  if (!l) { location.replace('#/laer'); return; }
+  $('#title').textContent = l.name;
+  if (drill.id !== id || !drill.queue.length && drill.restart) {
+    Object.assign(drill, { id, queue: shuffle(l.words.filter(sign)), known: 0, restart: false });
+  }
+  const v = view();
+  const total = l.words.filter(sign).length;
+  if (!drill.queue.length) {
+    v.innerHTML = `<div class="done card"><div class="big" aria-hidden="true">🙌</div><h2>Du kan alle ${total}!</h2>
+      <p class="muted">Øv gjerne litt igjen i morgen. Legg tegnene i daglig repetisjon for å huske dem lenge.</p>
+      <div class="stack"><button class="btn primary block" id="again">Øv en gang til</button>
+      ${l.words.some((w) => !isAdded(w)) ? '<button class="btn block" id="addL">Legg til i daglig repetisjon</button>' : ''}
+      <a class="btn block" href="#/laer">Tilbake</a></div></div>`;
+    $('#again').addEventListener('click', () => { drill.restart = true; renderDrill([id]); });
+    $('#addL')?.addEventListener('click', () => { const n = addWords(l.words, { first: true }); toast(`La til ${plural(n, 'kort', 'kort')}`); renderDrill([id]); });
+    return;
+  }
+  const w = drill.queue[0];
+  const s = S(sign(w));
+  const p = drill.dir === 'p';
+  v.innerHTML = `
+    <div class="review">
+      <div class="progress"><span>${drill.known} av ${total} kan du</span>
+        <button class="chip" id="flip">${p ? 'Ord → tegn' : 'Tegn → ord'} ⇄</button></div>
+      <div class="bar" style="margin-bottom:12px"><i style="width:${(drill.known / total) * 100}%"></i></div>
+      <div class="prompt" id="front">${p ? `<div class="label">Hvordan tegner du</div><div class="word">${esc(s.word)}</div>` : '<div class="label">Hva betyr tegnet?</div>'}</div>
+      <div id="back"></div>
+      <div class="spacer"></div>
+      <div class="reveal" id="revealWrap"><button class="btn primary block" id="reveal">${p ? 'Vis tegnet' : 'Vis svaret'}</button></div>
+    </div>`;
+  if (!p) $('#front').append(mediaBlock(s, { hideBilde: true }));
+  $('#flip').addEventListener('click', () => { drill.dir = p ? 'g' : 'p'; renderDrill([id]); });
+  const reveal = () => {
+    if (!$('#reveal')) return;
+    if (p) $('#back').append(mediaBlock(s, { hideBilde: true }));
+    else $('#back').innerHTML = `<div class="prompt"><div class="word">${esc(s.word)}</div></div>`;
+    $('#revealWrap').outerHTML = `<div class="answers" style="grid-template-columns:1fr 1fr">
+      <button class="a1" id="miss">Øv mer<small>kommer igjen</small></button>
+      <button class="a3" id="hit">Kunne det<small>${drill.queue.length - 1} igjen</small></button></div>`;
+    $('#miss').addEventListener('click', () => { drill.queue.push(drill.queue.shift()); if (drill.queue.length > 2) { const x = drill.queue.pop(); drill.queue.splice(Math.min(3, drill.queue.length), 0, x); } renderDrill([id]); });
+    $('#hit').addEventListener('click', () => { drill.queue.shift(); drill.known++; renderDrill([id]); });
+  };
+  $('#reveal').addEventListener('click', reveal);
+  drill.reveal = reveal;
+}
+function shuffle(a) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
 function openSign(word, back) {
   const s = S(sign(word));
@@ -680,7 +874,13 @@ function renderStats() {
 
 // ---------- Tastatur (nyttig på PC/nettbrett med tastatur) ----------
 document.addEventListener('keydown', (e) => {
-  if (!location.hash.startsWith('#/okt') || e.target.matches('input, select, textarea') || a11yDialog?.open) return;
+  if (e.target.matches('input, select, textarea') || a11yDialog?.open) return;
+  if (location.hash.startsWith('#/gjennomgang')) {
+    if ((e.key === ' ' || e.key === 'Enter') && $('#reveal')) { e.preventDefault(); drill.reveal(); }
+    else if (e.key === '1') $('#miss')?.click(); else if (e.key === '2') $('#hit')?.click();
+    return;
+  }
+  if (!location.hash.startsWith('#/okt')) return;
   if ((e.key === ' ' || e.key === 'Enter') && $('#reveal')) { e.preventDefault(); session.reveal(); }
   else if (/^[1-4]$/.test(e.key) && $('.answers')) answer(session.current, +e.key);
   else if (e.key === 'u' && session.undo) undo();

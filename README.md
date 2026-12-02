@@ -6,6 +6,7 @@ En PWA for å lære **tegn til tale / ASK** med flashcards og *spaced repetition
 - **Basisordforråd for ASK** (235 kjerneord) som anbefalt start, pluss 27 kategorier fra Tegnbanken
 - To korttyper: *ord → tegn* (gjør tegnet selv) og *tegn → ord* (gjenkjenn tegnet)
 - Svarknapper Igjen / Vanskelig / Bra / Lett med intervaller, angre, valgbar videohastighet (1×, 0,75×, 0,5×)
+- **Egne lister** (f.eks. «Månedens tegn» fra barnehagen): skriv inn ord, velg riktig tegnvariant, øv fritt på lista eller legg den først i repetisjonskøen. Lister kan deles som lenke (`#/liste?n=Navn&t=ord1|ord2`).
 - Ordbok med søk og kategorifilter, statistikk, 7-dagers prognose, eksport/import av fremgang
 - Installerbar på Android (Chrome → «Installer app»). Appen og tegnlista virker offline; video krever nett.
 

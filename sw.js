@@ -1,6 +1,6 @@
 // Service worker: appen og tegnlista virker offline. Bilder caches når de er vist.
 // Video kan ikke caches pålitelig (minetegn.no sender ikke CORS-headere), så video krever nett.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL = `shell-${VERSION}`;
 const IMAGES = 'images-v1';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'data/signs.json',
