@@ -146,7 +146,7 @@ export function Session() {
   const t = now()
 
   return (
-    <div className="flex min-h-[calc(100dvh-9.5rem)] flex-col gap-3">
+    <div className={CARD_COLUMN}>
       <div className="flex items-center justify-between">
         <Badge variant="secondary">
           {dir === "p" ? "Ord → tegn" : "Tegn → ord"}
@@ -179,13 +179,13 @@ export function Session() {
       ) : (
         <>
           <p className="text-center text-xs font-medium tracking-wider text-muted-foreground uppercase">Hva betyr tegnet?</p>
-          <SignMedia sign={sign} hideBilde />
+          <SignMedia sign={sign} hideBilde fit />
         </>
       )}
 
       {revealed &&
         (dir === "p" ? (
-          <SignMedia sign={sign} hideBilde />
+          <SignMedia sign={sign} hideBilde fit />
         ) : (
           <div className="text-center">
             <div className="text-3xl font-bold tracking-tight break-words">{sign.word}</div>
@@ -221,11 +221,19 @@ export function Session() {
   )
 }
 
+/**
+ * A practice card fills exactly the screen between the header and the bottom
+ * tabs (the -mb cancels main's extra bottom padding), so the media can shrink
+ * and the answer never ends up below the fold on small phones.
+ */
+export const CARD_COLUMN =
+  "flex min-h-80 flex-col gap-3 h-[calc(100dvh-9.5rem-1px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] -mb-5 sm:mb-0 sm:h-[calc(100dvh-7.25rem-1px-env(safe-area-inset-top))]"
+
 /** The word to sign, shown as a small "deck" of stacked cards */
 export function WordCard({ word, hint, children }: { word: string; hint: boolean; children?: React.ReactNode }) {
   return (
     <div className="px-1 pb-4">
-      <div className="relative rounded-2xl border bg-card px-4 py-7 text-center shadow-[0_10px_0_-4px_var(--sun),0_20px_0_-8px_var(--easy-soft)]">
+      <div className={`relative rounded-2xl border bg-card px-4 text-center ${hint ? "py-7" : "py-4"} shadow-[0_10px_0_-4px_var(--sun),0_20px_0_-8px_var(--easy-soft)]`}>
         <p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">Hvordan tegner du</p>
         <div className="mt-1 text-4xl font-bold tracking-tight break-words">{word}</div>
         {hint && <p className="mt-2 text-sm text-muted-foreground">Gjør tegnet selv før du ser fasiten.</p>}
