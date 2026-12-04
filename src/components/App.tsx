@@ -3,7 +3,6 @@ import { CardsIcon, ChartBarIcon, MagnifyingGlassIcon, PlusIcon, type Icon } fro
 import { Toaster } from "@/components/ui/sonner"
 import { ModeToggle } from "@/components/ModeToggle"
 import { AppDialog } from "@/components/Dialogs"
-import { Home } from "@/components/views/Home"
 import { Session } from "@/components/views/Session"
 import { Learn } from "@/components/views/Learn"
 import { Drill } from "@/components/views/Drill"
@@ -62,12 +61,11 @@ export function App() {
         Klarte ikke å laste tegnene. Sjekk nettforbindelsen og prøv igjen.
       </p>
     )
-  else if (route.name === "okt") view = <Session />
   else if (route.name === "laer" || route.name === "liste") view = <Learn />
   else if (route.name === "gjennomgang") view = <Drill id={route.params[0]} runKey={route.query.get("ny") ?? ""} />
   else if (route.name === "ordbok") view = <Dictionary />
   else if (route.name === "statistikk") view = <Stats />
-  else view = <Home />
+  else view = <Session />
 
   return (
     <div className="flex min-h-svh flex-col">

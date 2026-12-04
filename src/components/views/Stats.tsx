@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { SectionLabel } from "@/components/views/Learn"
+import { HowItWorks, ListCards, TodayCard } from "@/components/views/Overview"
 import { DAY, dayKey, dayStart, now } from "@/lib/srs"
 import {
   type Mode,
@@ -14,7 +15,6 @@ import {
   replaceState,
   resetState,
   setSetting,
-  streak,
   useAppState,
 } from "@/lib/store"
 
@@ -66,7 +66,6 @@ export function Stats() {
     ["Lærer nå", c.learning],
     ["Unge (intervall < 3 uker)", c.young],
     ["Modne (intervall ≥ 3 uker)", c.mature],
-    ["Dager på rad", streak(s)],
     ["Repetisjoner siste 30 dager", rev30],
     ["Riktig siste 30 dager", rev30 ? `${Math.round((ok30 / rev30) * 100)} %` : "–"],
   ]
@@ -74,6 +73,12 @@ export function Stats() {
   return (
     <div className="flex flex-col gap-3">
       <h1 className="text-2xl font-bold tracking-tight">Fremgang</h1>
+
+      <SectionLabel>I dag</SectionLabel>
+      <TodayCard s={s} />
+      <ListCards s={s} />
+
+      <SectionLabel>Totalt</SectionLabel>
 
       <Card>
         <CardContent>
@@ -189,6 +194,8 @@ export function Stats() {
           </Button>
         </CardContent>
       </Card>
+
+      <HowItWorks />
 
       <footer className="mt-4 flex flex-col gap-1 text-center text-xs text-muted-foreground">
         <p>

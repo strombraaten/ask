@@ -5,6 +5,10 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Button } from "@/components/ui/button"
 
 const LABELS: Record<MediaKind, string> = { video: "Video", foto: "Foto", hend: "Tegning", bilde: "Bilde" }
+
+// Videos can't be cached offline, so start with a picture when there's no network
+const preferred = (kinds: MediaKind[]) =>
+  (!navigator.onLine && kinds.find((k) => k !== "video")) || kinds[0]
 const SPEEDS = [1, 0.75, 0.5]
 
 /** Video / photo / drawing of a sign, with tabs and playback speed */
@@ -13,12 +17,12 @@ export function SignMedia({ sign, hideBilde = false }: { sign: Sign; hideBilde?:
   const kinds = (["video", "foto", "hend", "bilde"] as MediaKind[]).filter(
     (k) => sign[k] && !(k === "bilde" && hideBilde),
   )
-  const [kind, setKind] = React.useState<MediaKind | undefined>(kinds[0])
+  const [kind, setKind] = React.useState<MediaKind | undefined>(() => preferred(kinds))
   const [failed, setFailed] = React.useState(false)
   const videoRef = React.useRef<HTMLVideoElement>(null)
 
   React.useEffect(() => {
-    setKind(kinds[0])
+    setKind(preferred(kinds))
     setFailed(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sign.word])
@@ -55,7 +59,12 @@ export function SignMedia({ sign, hideBilde = false }: { sign: Sign; hideBilde?:
             className="block max-h-[46vh] w-full object-contain"
             onLoadedMetadata={(e) => (e.currentTarget.playbackRate = settings.speed)}
             onClick={(e) => (e.currentTarget.paused ? e.currentTarget.play() : e.currentTarget.pause())}
-            onError={() => setFailed(true)}
+            onError={() => {
+              // Fall back to a photo or drawing when the video won't load
+              const fallback = kinds.find((k) => k !== "video")
+              if (fallback) setKind(fallback)
+              else setFailed(true)
+            }}
           />
         ) : (
           <img
