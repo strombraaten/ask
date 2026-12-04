@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { SignMedia, ThingPicture } from "@/components/SignMedia"
+import { ListCards, Welcome } from "@/components/views/Overview"
 import { preloadSign } from "@/lib/preload"
 import { getSign } from "@/lib/data"
 import { type Grade, formatInterval, now, schedule } from "@/lib/srs"
@@ -18,6 +19,7 @@ import {
   getState,
   nextCard,
   nextDueText,
+  todayLog,
   useAppState,
 } from "@/lib/store"
 
@@ -93,24 +95,48 @@ export function Session() {
   const card = id ? s.cards[id] : undefined
   const sign = id ? getSign(cardWord(id)) : undefined
 
+  // The current card was removed elsewhere (e.g. from a dialog): move on
+  React.useEffect(() => {
+    if (id && !card) advance()
+  }, [id, card, advance])
+
   if (!id || !card || !sign) {
+    const cnt = counts(s)
+    if (cnt.total === 0) return <Welcome onAdded={advance} />
+    const reviewed = todayLog(s).r
     return (
-      <div className="flex flex-col items-center gap-3 rounded-xl border bg-card px-6 py-10 text-center">
-        <div className="text-5xl" aria-hidden>
-          🎉
-        </div>
-        <h1 className="text-xl font-bold">Bra jobba!</h1>
-        <p className="text-muted-foreground">Du er ferdig med kortene for nå. {nextDueText(s)}</p>
-        <div className="flex gap-2">
-          {session.undo && (
-            <Button variant="outline" onClick={onUndo}>
-              Angre siste
-            </Button>
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col items-center gap-3 rounded-xl border bg-card px-6 py-10 text-center">
+          <div className="text-5xl" aria-hidden>
+            🎉
+          </div>
+          <h1 className="text-xl font-bold">{reviewed ? "Bra jobba!" : "Ingen kort akkurat nå"}</h1>
+          <p className="text-muted-foreground">
+            {reviewed ? `Du har øvd på ${reviewed} kort i dag. ` : ""}
+            {nextDueText(s)}
+          </p>
+          {cnt.newAvail === 0 && (
+            <p className="text-sm text-muted-foreground">
+              Alle tegnene dine er påbegynt.{" "}
+              <a href="#/laer" className="text-primary underline underline-offset-2">
+                Legg til flere tegn
+              </a>{" "}
+              for å lære nye.
+            </p>
           )}
-          <Button asChild>
-            <a href="#/ov">Til start</a>
-          </Button>
+          <div className="flex flex-wrap justify-center gap-2">
+            {session.undo && (
+              <Button variant="outline" onClick={onUndo}>
+                Angre siste
+              </Button>
+            )}
+            <Button variant="outline" asChild>
+              <a href="#/statistikk">Se fremgang</a>
+            </Button>
+          </div>
         </div>
+        {s.lists.length > 0 && <p className="text-sm text-muted-foreground">Vil du øve mer? Øv fritt på en liste:</p>}
+        <ListCards s={s} />
       </div>
     )
   }

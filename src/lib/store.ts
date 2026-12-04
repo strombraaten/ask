@@ -206,6 +206,8 @@ export function nextCard(s: State, session: Session): string | null {
       if (!fresh || c.order < s.cards[fresh].order) fresh = id
     }
   }
+  // A new word starts with recognition (sign → word) when that card exists
+  if (fresh && cardDir(fresh) === "p" && s.cards["g|" + cardWord(fresh)]?.s === "new") fresh = "g|" + cardWord(fresh)
   if (s.settings.newPerDay - todayLog(s).n <= 0) fresh = null
   if (learnNow) return learnNow
   if (review && fresh) return session.done % 4 === 3 ? fresh : review
