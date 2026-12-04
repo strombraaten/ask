@@ -41,7 +41,8 @@ export default defineConfig({
         ],
       },
       workbox: {
-        navigateFallback: `${base}/`,
+        // The plugin precaches the page as "/ask" (no trailing slash), so match that key
+        navigateFallback: base,
         globPatterns: ["**/*.{html,js,css,svg,png,woff2,json}"],
         runtimeCaching: [
           {
