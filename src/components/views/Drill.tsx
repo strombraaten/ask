@@ -4,7 +4,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { SignMedia } from "@/components/SignMedia"
-import { WordCard } from "@/components/views/Session"
+import { CARD_COLUMN, WordCard } from "@/components/views/Session"
 import { getSign } from "@/lib/data"
 import { addWords, isAdded, listById, useAppState } from "@/lib/store"
 
@@ -104,7 +104,7 @@ export function Drill({ id, runKey }: { id: string; runKey: string }) {
   const sign = getSign(queue[0])!
 
   return (
-    <div className="flex min-h-[calc(100dvh-9.5rem)] flex-col gap-3">
+    <div className={CARD_COLUMN}>
       <div>
         <h1 className="text-lg font-bold tracking-tight">{list.name}</h1>
         <div className="mt-1 flex items-center justify-between gap-2">
@@ -123,13 +123,13 @@ export function Drill({ id, runKey }: { id: string; runKey: string }) {
       ) : (
         <>
           <p className="text-center text-xs font-medium tracking-wider text-muted-foreground uppercase">Hva betyr tegnet?</p>
-          <SignMedia sign={sign} hideBilde />
+          <SignMedia sign={sign} hideBilde fit />
         </>
       )}
 
       {revealed &&
         (dir === "p" ? (
-          <SignMedia sign={sign} hideBilde />
+          <SignMedia sign={sign} hideBilde fit />
         ) : (
           <div className="text-center text-3xl font-bold tracking-tight">{sign.word}</div>
         ))}

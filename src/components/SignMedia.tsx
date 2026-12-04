@@ -3,6 +3,7 @@ import { type MediaKind, type Sign, mediaUrl } from "@/lib/data"
 import { setSetting, useAppState } from "@/lib/store"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 
 const LABELS: Record<MediaKind, string> = { video: "Video", foto: "Foto", hend: "Tegning", bilde: "Bilde" }
 
@@ -11,8 +12,12 @@ const preferred = (kinds: MediaKind[]) =>
   (!navigator.onLine && kinds.find((k) => k !== "video")) || kinds[0]
 const SPEEDS = [1, 0.75, 0.5]
 
-/** Video / photo / drawing of a sign, with tabs and playback speed */
-export function SignMedia({ sign, hideBilde = false }: { sign: Sign; hideBilde?: boolean }) {
+/**
+ * Video / photo / drawing of a sign, with tabs and playback speed.
+ * With `fit`, the media shrinks to fit a fixed-height flex column (practice
+ * cards), so the answer and buttons stay on screen on small phones.
+ */
+export function SignMedia({ sign, hideBilde = false, fit = false }: { sign: Sign; hideBilde?: boolean; fit?: boolean }) {
   const { settings } = useAppState()
   const kinds = (["video", "foto", "hend", "bilde"] as MediaKind[]).filter(
     (k) => sign[k] && !(k === "bilde" && hideBilde),
@@ -38,10 +43,16 @@ export function SignMedia({ sign, hideBilde = false }: { sign: Sign; hideBilde?:
   const nextSpeed = () => setSetting("speed", SPEEDS[(SPEEDS.indexOf(settings.speed) + 1) % SPEEDS.length])
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="overflow-hidden rounded-lg bg-black">
+    <div className={cn("flex flex-col gap-2", fit && "min-h-0")}>
+      <div
+        className={cn(
+          "overflow-hidden rounded-lg bg-black",
+          fit && "relative h-[46vh] min-h-28 shrink",
+          fit && kind !== "video" && !failed && "bg-white",
+        )}
+      >
         {failed ? (
-          <div className="bg-muted px-4 py-10 text-center text-sm text-muted-foreground">
+          <div className="flex h-full items-center justify-center bg-muted px-4 py-10 text-center text-sm text-muted-foreground">
             Fikk ikke lastet {kind === "video" ? "video" : "bilde"}
             {typeof navigator !== "undefined" && !navigator.onLine ? " – du er frakoblet" : ""}.
           </div>
@@ -56,7 +67,7 @@ export function SignMedia({ sign, hideBilde = false }: { sign: Sign; hideBilde?:
             playsInline
             preload="auto"
             aria-label={`Video av tegnet «${sign.word}»`}
-            className="block max-h-[46vh] w-full object-contain"
+            className={cn("block w-full object-contain", fit ? "absolute inset-0 h-full" : "max-h-[46vh]")}
             onLoadedMetadata={(e) => (e.currentTarget.playbackRate = settings.speed)}
             onClick={(e) => (e.currentTarget.paused ? e.currentTarget.play() : e.currentTarget.pause())}
             onError={() => {
@@ -71,7 +82,7 @@ export function SignMedia({ sign, hideBilde = false }: { sign: Sign; hideBilde?:
             key={kind}
             src={mediaUrl(kind, sign[kind])}
             alt={kind === "bilde" ? sign.word : `${kind === "hend" ? "Tegning" : "Foto"} av tegnet «${sign.word}»`}
-            className="block max-h-[46vh] w-full bg-white object-contain"
+            className={cn("block w-full bg-white object-contain", fit ? "absolute inset-0 h-full" : "max-h-[46vh]")}
             onError={() => setFailed(true)}
           />
         )}
