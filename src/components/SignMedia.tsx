@@ -1,0 +1,107 @@
+import * as React from "react"
+import { type MediaKind, type Sign, mediaUrl } from "@/lib/data"
+import { setSetting, useAppState } from "@/lib/store"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { Button } from "@/components/ui/button"
+
+const LABELS: Record<MediaKind, string> = { video: "Video", foto: "Foto", hend: "Tegning", bilde: "Bilde" }
+const SPEEDS = [1, 0.75, 0.5]
+
+/** Video / photo / drawing of a sign, with tabs and playback speed */
+export function SignMedia({ sign, hideBilde = false }: { sign: Sign; hideBilde?: boolean }) {
+  const { settings } = useAppState()
+  const kinds = (["video", "foto", "hend", "bilde"] as MediaKind[]).filter(
+    (k) => sign[k] && !(k === "bilde" && hideBilde),
+  )
+  const [kind, setKind] = React.useState<MediaKind | undefined>(kinds[0])
+  const [failed, setFailed] = React.useState(false)
+  const videoRef = React.useRef<HTMLVideoElement>(null)
+
+  React.useEffect(() => {
+    setKind(kinds[0])
+    setFailed(false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sign.word])
+
+  React.useEffect(() => {
+    if (videoRef.current) videoRef.current.playbackRate = settings.speed
+  }, [settings.speed, kind])
+
+  if (!kind) {
+    return <div className="rounded-lg bg-muted px-4 py-10 text-center text-sm text-muted-foreground">Ingen illustrasjon</div>
+  }
+
+  const nextSpeed = () => setSetting("speed", SPEEDS[(SPEEDS.indexOf(settings.speed) + 1) % SPEEDS.length])
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="overflow-hidden rounded-lg bg-black">
+        {failed ? (
+          <div className="bg-muted px-4 py-10 text-center text-sm text-muted-foreground">
+            Fikk ikke lastet {kind === "video" ? "video" : "bilde"}
+            {typeof navigator !== "undefined" && !navigator.onLine ? " – du er frakoblet" : ""}.
+          </div>
+        ) : kind === "video" ? (
+          <video
+            ref={videoRef}
+            key={sign.video}
+            src={mediaUrl("video", sign.video)}
+            muted
+            autoPlay
+            loop
+            playsInline
+            preload="auto"
+            aria-label={`Video av tegnet «${sign.word}»`}
+            className="block max-h-[46vh] w-full object-contain"
+            onLoadedMetadata={(e) => (e.currentTarget.playbackRate = settings.speed)}
+            onClick={(e) => (e.currentTarget.paused ? e.currentTarget.play() : e.currentTarget.pause())}
+            onError={() => setFailed(true)}
+          />
+        ) : (
+          <img
+            key={kind}
+            src={mediaUrl(kind, sign[kind])}
+            alt={kind === "bilde" ? sign.word : `${kind === "hend" ? "Tegning" : "Foto"} av tegnet «${sign.word}»`}
+            className="block max-h-[46vh] w-full bg-white object-contain"
+            onError={() => setFailed(true)}
+          />
+        )}
+      </div>
+      <div className="flex items-center gap-2">
+        <ToggleGroup
+          type="single"
+          value={kind}
+          onValueChange={(v) => {
+            if (v) {
+              setKind(v as MediaKind)
+              setFailed(false)
+            }
+          }}
+          className="flex-1 rounded-lg bg-muted p-0.5"
+          aria-label="Vis som"
+        >
+          {kinds.map((k) => (
+            <ToggleGroupItem
+              key={k}
+              value={k}
+              className="h-8 flex-1 rounded-md text-xs data-[state=on]:bg-card data-[state=on]:shadow-xs"
+            >
+              {LABELS[k]}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        {sign.video && (
+          <Button variant="ghost" size="sm" onClick={nextSpeed} aria-label="Endre videohastighet" className="tabular-nums">
+            {String(settings.speed).replace(".", ",")}×
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Small picture of the thing itself (e.g. a cucumber), when Tegnbanken has one */
+export function ThingPicture({ sign, className = "" }: { sign: Sign; className?: string }) {
+  if (!sign.bilde) return null
+  return <img src={mediaUrl("bilde", sign.bilde)} alt="" className={`mx-auto max-h-[20vh] max-w-[65%] rounded-lg ${className}`} />
+}

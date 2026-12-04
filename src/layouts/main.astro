@@ -1,0 +1,44 @@
+---
+import "@/styles/global.css"
+import { pwaInfo } from "virtual:pwa-info"
+
+interface Props {
+  title?: string
+  description?: string
+}
+
+const { title = "Tegnøving", description = "" } = Astro.props
+const base = import.meta.env.BASE_URL.replace(/\/$/, "")
+---
+
+<html lang="nb">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1c1917" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/svg+xml" href={`${base}/icons/icon.svg`} />
+    <link rel="apple-touch-icon" href={`${base}/icons/icon-192.png`} />
+    <title>{title}</title>
+    {pwaInfo && <Fragment set:html={pwaInfo.webManifest.linkTag} />}
+    <script is:inline>
+      /* Prevent flash of wrong theme — runs before first paint */
+      const getThemePreference = () => {
+        if (typeof localStorage !== "undefined" && localStorage.getItem("theme")) {
+          return localStorage.getItem("theme")
+        }
+        return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
+      }
+      const isDark = getThemePreference() === "dark"
+      document.documentElement.classList[isDark ? "add" : "remove"]("dark")
+    </script>
+    <script>
+      import { registerSW } from "virtual:pwa-register"
+      registerSW({ immediate: true })
+    </script>
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

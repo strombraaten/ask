@@ -1,4 +1,4 @@
-"""Lager data/signs.json fra Tegnbankens XML (https://www.minetegn.no/Tegnbanken-2016/js/data.php).
+"""Lager public/data/signs.json fra Tegnbankens XML (https://www.minetegn.no/Tegnbanken-2016/js/data.php).
 Bruk: python3 tools/build_data.py <data.xml> <basis.txt> <ut.json>"""
 import json, re, sys, xml.etree.ElementTree as ET
 
