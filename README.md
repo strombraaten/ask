@@ -34,3 +34,7 @@ Appen fungerer i nettleseren på mobil, nettbrett og PC. Du trenger ingen konto,
 
 - Fremgangen lagres bare på enheten du bruker. Under **Fremgang** kan du eksportere en sikkerhetskopi, eller flytte fremgangen til en annen enhet.
 - Tegn, videoer og bilder tilhører Statped / Tegnbanken. Tegnøving er et uoffisielt hjelpemiddel for personlig læring og har ingen tilknytning til Statped.
+
+## For utviklere
+
+Appen er bygd med Astro, React og Tailwind, og publiseres automatisk til GitHub Pages når `main` oppdateres. Se [CLAUDE.md](CLAUDE.md) for oppbygging.

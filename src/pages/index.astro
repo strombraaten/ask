@@ -1,0 +1,11 @@
+---
+import Layout from "@/layouts/main.astro"
+import { App } from "@/components/App"
+---
+
+<Layout
+  title="Tegnøving – lær tegn til tale"
+  description="Lær tegn til tale (ASK) med flashcards og spaced repetition. Tegn fra Statpeds Tegnbanken."
+>
+  <App client:only="react" />
+</Layout>
