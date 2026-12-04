@@ -32,7 +32,8 @@ browser; there is no backend.
 src/
   components/
     App.tsx          ← loads data, header, bottom tabs (mobile) / top links (sm+)
-    views/           ← Home (Øv), Session, Learn (Legg til), Drill, Dictionary, Stats
+    views/           ← Session (Øv, the start page), Learn (Legg til), Drill, Dictionary,
+                       Stats (Fremgang), Overview (today card, list cards, welcome)
     Dialogs.tsx      ← sign / deck / list / list editor dialogs (global dialog store)
     SignMedia.tsx    ← video / photo / drawing with speed control
     ui/              ← shadcn primitives
