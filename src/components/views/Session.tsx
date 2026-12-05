@@ -1,18 +1,17 @@
 import * as React from "react"
-import { ArrowCounterClockwiseIcon, EyeIcon } from "@phosphor-icons/react"
+import { EyeIcon } from "@phosphor-icons/react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { SignMedia, ThingPicture } from "@/components/SignMedia"
+import { MoreWords } from "@/components/views/MoreWords"
 import { ListCards, Welcome } from "@/components/views/Overview"
 import { preloadSign } from "@/lib/preload"
 import { getSign } from "@/lib/data"
-import { type Grade, formatInterval, now, schedule } from "@/lib/srs"
+import { formatInterval, now, schedule } from "@/lib/srs"
 import {
   type Session as SessionState,
-  type Undo,
   answer,
-  applyUndo,
   cardDir,
   cardWord,
   counts,
@@ -24,14 +23,7 @@ import {
 } from "@/lib/store"
 
 // Kept outside React so the session survives tab switches
-const session: SessionState & { undo: Undo | null } = { done: 0, lastId: null, undo: null }
-
-const GRADES: { g: Grade; label: string; cls: string }[] = [
-  { g: 1, label: "Igjen", cls: "bg-again-soft text-again" },
-  { g: 2, label: "Vanskelig", cls: "bg-hard-soft text-hard" },
-  { g: 3, label: "Bra", cls: "bg-good-soft text-good" },
-  { g: 4, label: "Lett", cls: "bg-easy-soft text-easy" },
-]
+const session: SessionState = { done: 0, lastId: null, back: {} }
 
 export function Session() {
   const s = useAppState()
@@ -46,41 +38,35 @@ export function Session() {
   }, [])
 
   const onAnswer = React.useCallback(
-    (grade: Grade) => {
+    (knew: boolean) => {
       if (!id) return
-      session.undo = answer(id, grade)
-      session.done++
-      session.lastId = id
+      answer(id, knew, session)
       advance()
     },
     [id, advance],
   )
 
-  const onUndo = React.useCallback(() => {
-    if (!session.undo) return
-    applyUndo(session.undo)
-    session.lastId = null
-    session.done = Math.max(0, session.done - 1)
-    const undoneId = session.undo.id
-    session.undo = null
-    setId(undoneId)
-    setRevealed(false)
-    toast("Angret")
-  }, [])
+  const onMoreAdded = React.useCallback(
+    (n: number) => {
+      advance()
+      if (nextCard(getState(), session)) toast.success(`La til ${n} tegn`)
+      else toast.success(`La til ${n} tegn – de kommer i morgen`)
+    },
+    [advance],
+  )
 
-  // Keyboard shortcuts for tablets/PC: space/enter to reveal, 1–4 to answer, u to undo
+  // Keyboard shortcuts for tablets/PC: space/enter to reveal, 1 = Igjen, 2 = Kunne det
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).matches("input, select, textarea") || document.querySelector("[role=dialog]")) return
       if ((e.key === " " || e.key === "Enter") && !revealed && id) {
         e.preventDefault()
         setRevealed(true)
-      } else if (/^[1-4]$/.test(e.key) && revealed) onAnswer(Number(e.key) as Grade)
-      else if (e.key === "u") onUndo()
+      } else if ((e.key === "1" || e.key === "2") && revealed) onAnswer(e.key === "2")
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [revealed, id, onAnswer, onUndo])
+  }, [revealed, id, onAnswer])
 
   // Preload the likely next card
   React.useEffect(() => {
@@ -115,21 +101,10 @@ export function Session() {
             {reviewed ? `Du har øvd på ${reviewed} kort i dag. ` : ""}
             {nextDueText(s)}
           </p>
-          {cnt.newAvail === 0 && (
-            <p className="text-sm text-muted-foreground">
-              Alle tegnene dine er påbegynt.{" "}
-              <a href="#/laer" className="text-primary underline underline-offset-2">
-                Legg til flere tegn
-              </a>{" "}
-              for å lære nye.
-            </p>
+          {!Object.values(s.cards).some((c) => c.s === "new") && (
+            <MoreWords s={s} offer={reviewed > 0} onAdded={onMoreAdded} />
           )}
           <div className="flex flex-wrap justify-center gap-2">
-            {session.undo && (
-              <Button variant="outline" onClick={onUndo}>
-                Angre siste
-              </Button>
-            )}
             <Button variant="outline" asChild>
               <a href="#/statistikk">Se fremgang</a>
             </Button>
@@ -152,24 +127,17 @@ export function Session() {
           {dir === "p" ? "Ord → tegn" : "Tegn → ord"}
           {card.s === "new" ? " · nytt" : ""}
         </Badge>
-        <div className="flex items-center gap-1">
-          <span className="flex gap-2 text-sm font-semibold tabular-nums" aria-label="Igjen i køen">
-            <span className="text-easy" title="Nye">
-              {cnt.new}
-            </span>
-            <span className="text-again" title="Lærer">
-              {cnt.learn}
-            </span>
-            <span className="text-good" title="Repetisjon">
-              {cnt.due}
-            </span>
+        <span className="flex gap-2 text-sm font-semibold tabular-nums" aria-label="Igjen i køen">
+          <span className="text-easy" title="Nye">
+            {cnt.new}
           </span>
-          {session.undo && (
-            <Button variant="ghost" size="icon" onClick={onUndo} aria-label="Angre forrige svar">
-              <ArrowCounterClockwiseIcon />
-            </Button>
-          )}
-        </div>
+          <span className="text-again" title="Lærer">
+            {cnt.learn}
+          </span>
+          <span className="text-good" title="Repetisjon">
+            {cnt.due}
+          </span>
+        </span>
       </div>
 
       {dir === "p" ? (
@@ -197,19 +165,22 @@ export function Session() {
 
       <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] bg-surface pt-2 sm:bottom-4">
         {revealed ? (
-          <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Hvor godt kunne du det?">
-            {GRADES.map(({ g, label, cls }) => (
-              <button
-                key={g}
-                onClick={() => onAnswer(g)}
-                className={`flex h-14 flex-col items-center justify-center rounded-lg text-sm font-semibold transition-transform active:scale-95 ${cls}`}
-              >
-                {label}
-                <small className="text-[11px] font-normal text-muted-foreground">
-                  {formatInterval(schedule(card, g, t, false), t)}
-                </small>
-              </button>
-            ))}
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Kunne du det?">
+            <button
+              onClick={() => onAnswer(false)}
+              className="flex h-14 flex-col items-center justify-center rounded-lg bg-again-soft font-semibold text-again transition-transform active:scale-95"
+            >
+              Igjen<small className="text-[11px] font-normal text-muted-foreground">senere i økta</small>
+            </button>
+            <button
+              onClick={() => onAnswer(true)}
+              className="flex h-14 flex-col items-center justify-center rounded-lg bg-good-soft font-semibold text-good transition-transform active:scale-95"
+            >
+              Kunne det
+              <small className="text-[11px] font-normal text-muted-foreground">
+                {formatInterval(schedule(card, true, t, false), t)}
+              </small>
+            </button>
           </div>
         ) : (
           <Button size="lg" className="h-12 w-full" onClick={() => setRevealed(true)}>

@@ -66,8 +66,8 @@ export function Stats() {
     ["Lærer nå", c.learning],
     ["Unge (intervall < 3 uker)", c.young],
     ["Modne (intervall ≥ 3 uker)", c.mature],
-    ["Repetisjoner siste 30 dager", rev30],
-    ["Riktig siste 30 dager", rev30 ? `${Math.round((ok30 / rev30) * 100)} %` : "–"],
+    ["Kort øvd siste 30 dager", rev30],
+    ["Kunne det første gang, 30 dager", rev30 ? `${Math.round((ok30 / rev30) * 100)} %` : "–"],
   ]
 
   return (
