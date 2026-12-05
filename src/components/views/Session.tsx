@@ -1,5 +1,5 @@
 import * as React from "react"
-import { EyeIcon } from "@phosphor-icons/react"
+import { ArrowCounterClockwiseIcon, ArrowRightIcon, EyeIcon } from "@phosphor-icons/react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -8,7 +8,6 @@ import { MoreWords } from "@/components/views/MoreWords"
 import { ListCards, Welcome } from "@/components/views/Overview"
 import { preloadSign } from "@/lib/preload"
 import { getSign } from "@/lib/data"
-import { formatInterval, now, schedule } from "@/lib/srs"
 import {
   type Session as SessionState,
   answer,
@@ -118,7 +117,6 @@ export function Session() {
 
   const dir = cardDir(id)
   const cnt = counts(s)
-  const t = now()
 
   return (
     <div className={CARD_COLUMN}>
@@ -165,23 +163,7 @@ export function Session() {
 
       <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] bg-surface pt-2 sm:bottom-4">
         {revealed ? (
-          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Kunne du det?">
-            <button
-              onClick={() => onAnswer(false)}
-              className="flex h-14 flex-col items-center justify-center rounded-lg bg-again-soft font-semibold text-again transition-transform active:scale-95"
-            >
-              Igjen<small className="text-[11px] font-normal text-muted-foreground">senere i økta</small>
-            </button>
-            <button
-              onClick={() => onAnswer(true)}
-              className="flex h-14 flex-col items-center justify-center rounded-lg bg-good-soft font-semibold text-good transition-transform active:scale-95"
-            >
-              Kunne det
-              <small className="text-[11px] font-normal text-muted-foreground">
-                {formatInterval(schedule(card, true, t, false), t)}
-              </small>
-            </button>
-          </div>
+          <AnswerButtons againLabel="Igjen" onAgain={() => onAnswer(false)} onKnew={() => onAnswer(true)} />
         ) : (
           <Button size="lg" className="h-12 w-full" onClick={() => setRevealed(true)}>
             <EyeIcon /> {dir === "p" ? "Vis tegnet" : "Vis svaret"}
@@ -199,6 +181,35 @@ export function Session() {
  */
 export const CARD_COLUMN =
   "flex min-h-80 flex-col gap-3 h-[calc(100dvh-9.5rem-1px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] -mb-5 sm:mb-0 sm:h-[calc(100dvh-7.25rem-1px-env(safe-area-inset-top))]"
+
+const ANSWER_BUTTON =
+  "flex h-14 items-center justify-center gap-2 rounded-xl border text-lg font-semibold transition-all active:translate-y-[3px] active:shadow-none [&_svg]:size-5"
+
+/**
+ * The two answer buttons. A coloured edge and a "lip" underneath make them
+ * read as pressable; the icons show what happens: the card comes back, or
+ * you move on.
+ */
+export function AnswerButtons({ againLabel, onAgain, onKnew }: { againLabel: string; onAgain: () => void; onKnew: () => void }) {
+  return (
+    <div className="grid grid-cols-2 gap-2 pb-[3px]" role="group" aria-label="Kunne du det?">
+      <button
+        onClick={onAgain}
+        className={`${ANSWER_BUTTON} border-again/40 bg-again-soft text-again shadow-[0_3px_0_0_color-mix(in_oklch,var(--again)_45%,transparent)]`}
+      >
+        <ArrowCounterClockwiseIcon weight="bold" />
+        {againLabel}
+      </button>
+      <button
+        onClick={onKnew}
+        className={`${ANSWER_BUTTON} border-good/40 bg-good-soft text-good shadow-[0_3px_0_0_color-mix(in_oklch,var(--good)_45%,transparent)]`}
+      >
+        Kunne det
+        <ArrowRightIcon weight="bold" />
+      </button>
+    </div>
+  )
+}
 
 /** The word to sign, shown as a small "deck" of stacked cards */
 export function WordCard({ word, hint, children }: { word: string; hint: boolean; children?: React.ReactNode }) {

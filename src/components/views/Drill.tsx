@@ -4,7 +4,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { SignMedia } from "@/components/SignMedia"
-import { CARD_COLUMN, WordCard } from "@/components/views/Session"
+import { AnswerButtons, CARD_COLUMN, WordCard } from "@/components/views/Session"
 import { getSign } from "@/lib/data"
 import { addWords, isAdded, listById, useAppState } from "@/lib/store"
 
@@ -137,14 +137,7 @@ export function Drill({ id, runKey }: { id: string; runKey: string }) {
       <div className="flex-1" />
       <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] bg-surface pt-2 sm:bottom-4">
         {revealed ? (
-          <div className="grid grid-cols-2 gap-2">
-            <button onClick={miss} className="flex h-14 flex-col items-center justify-center rounded-lg bg-again-soft font-semibold text-again active:scale-95">
-              Øv mer<small className="text-[11px] font-normal text-muted-foreground">kommer igjen</small>
-            </button>
-            <button onClick={hit} className="flex h-14 flex-col items-center justify-center rounded-lg bg-good-soft font-semibold text-good active:scale-95">
-              Kunne det<small className="text-[11px] font-normal text-muted-foreground">{queue.length - 1} igjen</small>
-            </button>
-          </div>
+          <AnswerButtons againLabel="Øv mer" onAgain={miss} onKnew={hit} />
         ) : (
           <Button size="lg" className="h-12 w-full" onClick={() => setRevealed(true)}>
             <EyeIcon /> {dir === "p" ? "Vis tegnet" : "Vis svaret"}
