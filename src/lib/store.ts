@@ -2,7 +2,7 @@
 // so existing progress carries over unchanged.
 import { useSyncExternalStore } from "react"
 import { getSign, signRow } from "@/lib/data"
-import { type Card, type Grade, DAY, LEARN_AHEAD, dayKey, dayStart, newCard, now, schedule } from "@/lib/srs"
+import { type Card, DAY, dayKey, dayStart, firstToday, inDeck, newCard, now, schedule } from "@/lib/srs"
 
 const STORE_KEY = "tegnovning.v1"
 
@@ -17,8 +17,8 @@ export interface WordList {
 
 export interface DayLog {
   n: number // new cards introduced
-  r: number // reviews
-  ok?: number // reviews answered better than "Again"
+  r: number // cards practised (first answer of the day)
+  ok?: number // cards known on the first try
 }
 
 export interface State {
@@ -167,7 +167,7 @@ export function counts(s: State, t = now()) {
     }
     if (c.s === "learn" || c.s === "relearn") {
       learning++
-      if (c.due <= t + LEARN_AHEAD) learn++
+      if (inDeck(c, t)) learn++
       continue
     }
     if (c.ivl >= 21) mature++
@@ -181,25 +181,29 @@ export function counts(s: State, t = now()) {
 export interface Session {
   done: number
   lastId: string | null
+  /** Cards answered "Igjen": the `done` count from which they may show up again */
+  back: Record<string, number>
 }
+
+/** A missed card goes back in the deck, a few cards further down */
+const REQUEUE = 3
 
 export function nextCard(s: State, session: Session): string | null {
   const t = now()
   const end = dayStart(t) + DAY
-  let learnNow: string | null = null,
-    learnSoon: string | null = null,
+  const backAt = (id: string) => session.back[id] ?? 0
+  let missed: string | null = null,
+    missedLater: string | null = null,
     review: string | null = null,
     fresh: string | null = null
   const intro = introducedToday(s)
   const n = Object.keys(s.cards).length
   for (const [id, c] of Object.entries(s.cards)) {
     if (id === session.lastId && n > 1) continue
-    if (c.s === "learn" || c.s === "relearn") {
-      if (c.due <= t) {
-        if (!learnNow || c.due < s.cards[learnNow].due) learnNow = id
-      } else if (c.due <= t + LEARN_AHEAD) {
-        if (!learnSoon || c.due < s.cards[learnSoon].due) learnSoon = id
-      }
+    if (inDeck(c, t)) {
+      if (backAt(id) <= session.done) {
+        if (!missed || backAt(id) < backAt(missed)) missed = id
+      } else if (!missedLater || backAt(id) < backAt(missedLater)) missedLater = id
     } else if (c.s === "review" && c.due < end) {
       if (!review || c.due < s.cards[review].due) review = id
     } else if (c.s === "new" && !intro.has(cardWord(id))) {
@@ -209,32 +213,37 @@ export function nextCard(s: State, session: Session): string | null {
   // A new word starts with recognition (sign → word) when that card exists
   if (fresh && cardDir(fresh) === "p" && s.cards["g|" + cardWord(fresh)]?.s === "new") fresh = "g|" + cardWord(fresh)
   if (s.settings.newPerDay - todayLog(s).n <= 0) fresh = null
-  if (learnNow) return learnNow
+  if (missed) return missed
   if (review && fresh) return session.done % 4 === 3 ? fresh : review
   if (review) return review
   if (fresh) return fresh
-  if (learnSoon) return learnSoon
+  // Only missed cards left: show them sooner
+  if (missedLater) return missedLater
   // The only remaining card may be the one just answered
-  if (session.lastId && s.cards[session.lastId]) {
-    const c = s.cards[session.lastId]
-    if ((c.s === "learn" || c.s === "relearn") && c.due <= t + LEARN_AHEAD) return session.lastId
-  }
+  const last = session.lastId ? s.cards[session.lastId] : undefined
+  if (last && inDeck(last, t)) return session.lastId
   return null
 }
 
-export function answer(id: string, grade: Grade) {
+/** Answer a card: "Kunne det" (knew) schedules it days ahead, "Igjen" puts it back in the deck */
+export function answer(id: string, knew: boolean, session: Session) {
+  const t = now()
   const c = getState().cards[id]
   update((d) => {
-    const log = (d.log[dayKey()] ??= { n: 0, r: 0, ok: 0 })
-    const n = schedule(c, grade)
-    if (c.s === "new") {
-      n.intro = now()
-      log.n++
+    const log = (d.log[dayKey(t)] ??= { n: 0, r: 0, ok: 0 })
+    if (c.s === "new") log.n++
+    if (firstToday(c, t)) {
+      log.r++
+      if (knew) log.ok = (log.ok ?? 0) + 1
     }
-    log.r++
-    if (grade > 1) log.ok = (log.ok ?? 0) + 1
+    const n = schedule(c, knew, t)
+    if (c.s === "new") n.intro = t
     d.cards[id] = n
   })
+  session.done++
+  session.lastId = id
+  if (knew) delete session.back[id]
+  else session.back[id] = session.done + REQUEUE
 }
 
 export function streak(s: State) {
@@ -254,7 +263,7 @@ export function nextDueText(s: State) {
   for (const c of Object.values(s.cards)) if (c.s !== "new" && c.due < min) min = c.due
   if (min === Infinity) return ""
   const d = Math.round((dayStart(min) - dayStart()) / DAY)
-  if (d <= 0) return `Neste kort om ${Math.max(1, Math.round((min - now()) / 60_000))} min.`
+  if (d <= 0) return "Du har kort igjen i dag."
   return d === 1 ? "Neste repetisjon i morgen." : `Neste repetisjon om ${d} dager.`
 }
 

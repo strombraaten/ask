@@ -16,7 +16,7 @@ export function TodayCard({ s }: { s: State }) {
       <CardContent className="flex flex-col gap-4">
         <div className="grid grid-cols-3 gap-2">
           <Stat value={c.new} label="Nye" className="bg-easy-soft text-easy" />
-          <Stat value={c.learn} label="Lærer" className="bg-again-soft text-again" />
+          <Stat value={c.learn} label="Igjen i dag" className="bg-again-soft text-again" />
           <Stat value={c.due} label="Repetisjon" className="bg-good-soft text-good" />
         </div>
         <dl className="grid grid-cols-[1fr_auto] gap-2 text-sm">

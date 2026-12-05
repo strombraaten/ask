@@ -39,7 +39,8 @@ src/
     ui/              ← shadcn primitives
   lib/
     data.ts          ← signs.json loading and lookups
-    srs.ts           ← scheduling (SM-2 / Anki-like)
+    srs.ts           ← scheduling: "Igjen" back in today's deck, "Kunne det" days ahead
+    suggest.ts       ← suggests more signs once everything added is under way
     store.ts         ← app state in localStorage, cards, lists
     router.ts        ← hash router (#/ov, #/okt, #/laer, #/gjennomgang/:id, #/ordbok, #/statistikk)
     dialog.ts        ← global dialog state
@@ -63,7 +64,7 @@ videos are network-only (no CORS on minetegn.no).
 ## Theme
 
 Taupe neutrals + sky blue primary in `src/styles/global.css`, plus app tokens:
-`--again/--hard/--good/--easy` (answer buttons, with `-soft` tints) and
+`--again/--hard/--good/--easy` (`again`/`good` are the answer buttons, with `-soft` tints) and
 `--sun/--sun-strong` (lists). Exposed as Tailwind colors (`bg-good-soft`, …).
 
 ## Code conventions
