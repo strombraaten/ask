@@ -222,16 +222,8 @@ export function nextCard(s: State, session: Session): string | null {
   return null
 }
 
-export interface Undo {
-  id: string
-  card: Card
-  log: DayLog
-}
-
-export function answer(id: string, grade: Grade): Undo {
-  const s = getState()
-  const c = s.cards[id]
-  const undo: Undo = { id, card: { ...c }, log: { ...todayLog(s) } }
+export function answer(id: string, grade: Grade) {
+  const c = getState().cards[id]
   update((d) => {
     const log = (d.log[dayKey()] ??= { n: 0, r: 0, ok: 0 })
     const n = schedule(c, grade)
@@ -242,14 +234,6 @@ export function answer(id: string, grade: Grade): Undo {
     log.r++
     if (grade > 1) log.ok = (log.ok ?? 0) + 1
     d.cards[id] = n
-  })
-  return undo
-}
-
-export function applyUndo(u: Undo) {
-  update((d) => {
-    d.cards[u.id] = u.card
-    d.log[dayKey()] = u.log
   })
 }
 

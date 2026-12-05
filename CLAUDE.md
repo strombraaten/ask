@@ -40,7 +40,7 @@ src/
   lib/
     data.ts          ← signs.json loading and lookups
     srs.ts           ← scheduling (SM-2 / Anki-like)
-    store.ts         ← app state in localStorage, cards, lists, undo
+    store.ts         ← app state in localStorage, cards, lists
     router.ts        ← hash router (#/ov, #/okt, #/laer, #/gjennomgang/:id, #/ordbok, #/statistikk)
     dialog.ts        ← global dialog state
     preload.ts       ← warms the cache for the next card
